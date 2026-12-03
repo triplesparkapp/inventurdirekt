@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#082a63">
+  <meta name="description" content="Mobile Inventurerfassung für Lagerbereiche">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="styles.css">
+  <title>InvTest 0.2.9</title>
+</head>
+<body>
+  <div id="storageBanner" class="storage-banner hidden" role="alert" aria-live="assertive"></div>
+
+  <header class="app-header">
+    <button id="backButton" class="icon-button hidden" aria-label="Zurück">‹</button>
+    <div class="header-titles"><h1 id="pageTitle">Inventur</h1><p id="pageSubtitle" class="hidden">Wöchentliche Inventur</p>
+      <div id="modeSwitch" class="mode-switch">
+        <button type="button" id="modeToggle" class="mode-toggle" aria-haspopup="listbox" aria-expanded="false" aria-controls="modeMenu"><span id="modeLabel">Wöchentliche Inventur</span><span class="mode-caret" aria-hidden="true">▾</span></button>
+        <div id="modeMenu" class="mode-menu hidden" role="listbox" aria-label="Inventurart wählen">
+          <button type="button" class="mode-option active" role="option" aria-selected="true" data-mode="weekly">Wöchentliche Inventur</button>
+          <button type="button" class="mode-option" role="option" aria-selected="false" data-mode="daily">Tägliche Inventur</button>
+          <button type="button" class="mode-option" role="option" aria-selected="false" data-mode="weeklyDaily">Weekly + Daily</button>
+        </div>
+      </div>
+    </div>
+    <span class="version">Created by Denis.M 0.2.9</span>
+  </header>
+  <p id="handoffBanner" class="handoff-banner hidden" role="status"></p>
+
+  <main id="homeView" class="view active">
+    <section class="date-row"><span class="date-icon">▣</span><strong id="todayLabel"></strong></section>
+    <section class="progress-panel">
+      <div id="overallPercent" class="progress-ring">0%</div>
+      <div class="progress-copy"><h2>Gesamtfortschritt</h2><p id="overallText">0 von 5 Bereichen abgeschlossen</p><div class="progress-track"><span id="overallBar"></span></div></div>
+    </section>
+    <button type="button" id="globalSearchLaunch" class="global-search-launch"><span aria-hidden="true">⌕</span><span>Alle Artikel durchsuchen<small>Name oder Artikelnummer eingeben</small></span><span aria-hidden="true">›</span></button>
+    <section id="areaGrid" class="area-grid"></section>
+    <button id="startButton" class="primary-button">▶&nbsp;&nbsp;Inventur starten</button>
+    <button id="newInventoryButton" class="secondary-button hidden">Neue Inventur beginnen</button>
+    <p id="saveState" class="save-state">☁✓&nbsp;&nbsp;Automatisch auf diesem Gerät gespeichert</p>
+
+    <section id="handoffPanel" class="handoff-panel" aria-labelledby="handoffTitle">
+      <h2 id="handoffTitle">Schichtübergabe</h2>
+      <p id="handoffInfo">Die Inventur wird als Datei übergeben – zum Beispiel über WhatsApp. Kein Konto, keine Anmeldung.</p>
+      <label for="handoffNote">Übergabenotiz</label>
+      <textarea id="handoffNote" maxlength="2000" rows="3" placeholder="Was ist noch offen? Worauf soll die nächste Schicht achten?"></textarea>
+      <button type="button" id="handoffSend" class="primary-button">Inventur übergeben</button>
+      <button type="button" id="handoffReshare" class="secondary-button hidden">Übergabedatei erneut teilen</button>
+      <button type="button" id="handoffTake" class="secondary-button">Inventur übernehmen · Datei auswählen</button>
+      <button type="button" id="handoffShelve" class="secondary-button hidden">Stand sichern &amp; leer neu beginnen</button>
+      <p id="handoffStatus" role="status" aria-live="polite"></p>
+    </section>
+  </main>
+
+  <main id="globalSearchView" class="view">
+    <label class="search-box"><span aria-hidden="true">⌕</span><input id="globalSearchInput" type="search" aria-label="Alle Artikel durchsuchen" placeholder="Name oder Artikelnummer" autocomplete="off"><button id="globalSearchClear" type="button" aria-label="Suche leeren">×</button></label>
+    <div id="globalAreaFilters" class="global-filters" aria-label="Zählbereich filtern"></div>
+    <p id="globalSearchCount" role="status" aria-live="polite"></p>
+    <p class="dialog-hint">Bereich antippen, um den Artikel dort zu zählen.</p>
+    <section id="globalSearchResults"></section>
+  </main>
+
+  <main id="areaView" class="view">
+    <section class="area-summary">
+      <div><strong id="areaProgressText">0 / 0 gezählt</strong><span id="areaPercent">0%</span></div>
+      <div class="progress-track"><span id="areaBar"></span></div>
+    </section>
+    <label class="search-box"><span>⌕</span><input id="searchInput" type="search" placeholder="Name oder Rohmaterialnummer" autocomplete="off"></label>
+    <div class="filter-row">
+      <button class="filter active" data-filter="all">Alle</button>
+      <button class="filter" data-filter="open">Offen</button>
+      <button class="filter" data-filter="counted">Gezählt</button>
+    </div>
+    <section id="productList" class="product-list"></section>
+
+    <section id="missingPanel" class="missing-panel" aria-labelledby="missingTitle">
+      <h2 id="missingTitle">Artikel fehlt in der App?</h2>
+      <p>Fund festhalten und später über WhatsApp an Denis geben. Wird nicht in die Inventursummen eingerechnet.</p>
+      <button type="button" id="reportMissingButton" class="secondary-button">Fehlenden Artikel melden</button>
+      <button type="button" id="missingOverviewButton" class="secondary-button hidden">Gemeldete Artikel ansehen &amp; teilen</button>
+      <div id="missingList" class="missing-list"></div>
+    </section>
+
+    <button id="finishAreaButton" class="primary-button sticky-button">Bereich abschließen</button>
+  </main>
+
+  <main id="resultsView" class="view">
+    <section class="results-toolbar">
+      <p>Alle Lagerorte werden je Rohmaterialnummer addiert.</p>
+      <button id="archiveButton" class="primary-button">Inventur ins Archiv legen</button>
+      <button id="discardButton" class="danger-link">Laufende Inventur verwerfen</button>
+    </section>
+    <section id="resultsList"></section>
+  </main>
+
+  <main id="historyView" class="view">
+    <section class="results-toolbar"><p>Archivierte Inventuren. Sie bleiben dauerhaft gespeichert und werden nie automatisch gelöscht.</p></section>
+    <section id="historyList"></section>
+  </main>
+
+  <main id="historyDetailView" class="view">
+    <section id="historyDetail"></section>
+  </main>
+
+  <main id="optionsView" class="view">
+    <section class="options-group" aria-labelledby="optDisplayTitle">
+      <h2 id="optDisplayTitle">Darstellung</h2>
+      <p class="options-hint">Dark Mode gilt für die ganze App. „System“ folgt der Android-Einstellung.</p>
+      <div id="themeChoice" class="theme-choice" role="radiogroup" aria-label="Farbmodus">
+        <button type="button" class="theme-option" data-theme-pref="system" role="radio" aria-checked="false">System</button>
+        <button type="button" class="theme-option" data-theme-pref="light" role="radio" aria-checked="false">Hell</button>
+        <button type="button" class="theme-option" data-theme-pref="dark" role="radio" aria-checked="false">Dunkel</button>
+      </div>
+    </section>
+
+    <section class="options-group" aria-labelledby="optRestaurantTitle">
+      <h2 id="optRestaurantTitle">Restaurant-Einstellungen</h2>
+      <p class="options-hint">Gilt nur für „Weekly + Daily“ auf diesem Gerät und erst ab der nächsten neuen Inventur. Eine laufende Inventur behält die beim Start festgelegte Auswahl.</p>
+      <button type="button" id="hdToggle" class="switch-row" role="switch" aria-checked="false"><span>Lieferservice (HD) vorhanden</span><span id="hdToggleState" class="switch-state">Aus</span></button>
+      <p id="restaurantStatus" class="restaurant-status" role="status" aria-live="polite"></p>
+    </section>
+
+    <section class="options-group" aria-labelledby="optArticlesTitle">
+      <h2 id="optArticlesTitle">Artikel verwalten</h2>
+      <p class="options-hint">Für „Weekly + Daily“: Artikel, die bei uns nicht gezählt werden, deaktivieren oder einzelne Lagerorte ausblenden. Gilt ab der nächsten neuen Inventur. Neue Artikel kommen nur über App-Updates.</p>
+      <button type="button" id="articleAdminButton" class="secondary-button">Artikel verwalten</button>
+    </section>
+
+    <section class="options-group" aria-labelledby="optUpdateTitle">
+      <h2 id="optUpdateTitle">App-Update</h2>
+      <p class="options-hint">Öffnet Google Play. Dort kannst du ein verfügbares Update installieren.</p>
+      <a id="updateButton" class="primary-button link-button" href="https://play.google.com/store/apps/details?id=de.invtest.app&amp;hl=en-US&amp;ah=lpSH9VwRVf6aOtypZc95Nhwtas8" target="_blank" rel="noopener">Update</a>
+      <p id="updateStatus" class="update-status" role="status" aria-live="polite"></p>
+    </section>
+
+    <section class="options-group" aria-labelledby="optHelpTitle">
+      <h2 id="optHelpTitle">Bedienung &amp; Hilfe</h2>
+      <div class="help-content">
+        <p><strong>Inventurart:</strong> auf der Startseite oben die aktuelle Inventurart antippen und „Wöchentliche Inventur“, „Tägliche Inventur“ oder „Weekly + Daily“ wählen. Jede hat eigene Zählstände, eigene Auswertung und ein eigenes Archiv; ein Wechsel ändert keinen Zählstand. Die tägliche Inventur umfasst Tiefkühlhaus, Küche, Trockenlager und Counter und hat keine Übergabe per Datei. Wöchentliche Inventur und Weekly + Daily können jeweils für sich übergeben werden; eine empfangene Datei öffnet automatisch die passende Inventurart.</p>
+        <p><strong>Zählen:</strong> Bereich öffnen, Artikel wählen, Mengen eintragen, „Speichern“.</p>
+        <p><strong>Weekly + Daily – mehrfach zählen:</strong> ein schon gezählter Artikel zeigt beim Öffnen die bisherige Menge und ihre Teilzählungen. „Menge hinzufügen“ addiert eine weitere Zählung am selben Lagerort (z.&nbsp;B. 12 + 8 = 20 Stück). „Bisherige Zählung korrigieren“ ändert oder löscht eine einzelne Teilzählung. Öffnen, Abbrechen oder erneutes Speichern derselben Eingabe addiert nichts.</p>
+        <p><strong>Weekly + Daily – Artikelauswahl:</strong> unter „Restaurant-Einstellungen“ und „Artikel verwalten“. Beim Start einer Inventur wird die Auswahl für diese Inventur festgeschrieben und bei einer Übergabe mitgegeben; das empfangende Gerät behält dafür seine eigenen Einstellungen für spätere Inventuren.</p>
+        <p><strong>Dezimalzahlen:</strong> immer mit Komma, z.&nbsp;B. <em>1,5</em>. Tausender am besten ohne Trennzeichen (<em>1250</em>); Punkte nur in vollen Dreiergruppen (<em>1.234.567</em>). Mehrdeutige Eingaben wie <em>1.250</em> werden als Fehler angezeigt.</p>
+        <p><strong>Leere Felder</strong> zählen als 0. Negative oder ungültige Werte verhindern das Speichern.</p>
+        <p><strong>Bereich abschließen:</strong> nicht gezählte Artikel werden mit Bestand&nbsp;0 gespeichert.</p>
+        <p><strong>Archivieren:</strong> unter „Gesamtergebnis“ die Inventur bewusst ins Archiv legen. Sie bleibt unter „Archiv“ dauerhaft erhalten.</p>
+        <p><strong>Inventur übergeben:</strong> auf der Startseite eine Notiz eintippen und „Inventur übergeben“ wählen. InvTest erstellt eine Übergabedatei; in der Android-Auswahl WhatsApp (oder einen anderen Weg) wählen und die Datei selbst an die nächste zählende Person senden. Danach ist der Stand hier nur lesbar. Dieselbe Datei kann bei Bedarf erneut geteilt werden.</p>
+        <p><strong>Inventur übernehmen:</strong> die erhaltene Datei speichern, dann in InvTest „Inventur übernehmen · Datei auswählen“. Oft lässt sich die Datei auch direkt aus WhatsApp mit InvTest öffnen. Vor dem Übernehmen erscheint eine Vorschau mit Datum, Fortschritt und Notiz. Ein vorhandener lokaler Zählstand wird vorher als Archiv-Eintrag gesichert.</p>
+        <p><strong>Kein Zustellnachweis:</strong> die App kann nicht bestätigen, dass die Datei angekommen oder übernommen wurde. Bitte im WhatsApp-Chat bestätigen lassen. Ohne zentrale Verbindung kann nicht sicher verhindert werden, dass mehrere Geräte dieselbe Datei einlesen – gezielt an genau eine Person übergeben.</p>
+        <p><strong>Neue Inventur:</strong> eine noch laufende Inventur wird nach Rückfrage zuerst archiviert – auch wenn sie unvollständig ist.</p>
+        <p><strong>Archiv:</strong> unten „Archiv“ öffnen, Eintrag antippen für Details und Summen. Einträge werden nie automatisch gelöscht.</p>
+        <p><strong>Zurück-Taste:</strong> schließt zuerst einen offenen Dialog, dann führt sie zur übergeordneten Ansicht; die App wird nur vom Startbildschirm verlassen.</p>
+        <p>Alle Daten liegen nur auf diesem Gerät. Erscheint oben eine rote Speicherwarnung, wurde <strong>nichts</strong> gespeichert.</p>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="countDialog" class="count-dialog">
+    <form method="dialog" id="countForm">
+      <div class="dialog-head"><div><small id="dialogId"></small><h2 id="dialogName"></h2></div><button type="button" id="closeCountButton" class="close-button" aria-label="Schließen">×</button></div>
+      <p id="dialogHint" class="dialog-hint"></p>
+      <div id="partsPanel" class="parts-panel hidden"></div>
+      <div id="countInputs" class="count-inputs"></div>
+      <p class="dialog-hint">Dezimalzahlen mit Komma, z.&nbsp;B. 1,5. Tausender ohne Trennzeichen (1250) oder in vollen Dreiergruppen (1.234.567). Mehrdeutige Eingaben werden als Fehler angezeigt.</p>
+      <p id="countError" class="count-error hidden" role="alert"></p>
+      <div class="calculated"><span>Berechnet</span><strong id="calculatedTotal">0</strong></div>
+      <menu><button type="button" id="cancelCountButton" class="secondary-button">Abbrechen</button><button id="saveCountButton" type="submit" class="primary-button">Speichern</button></menu>
+    </form>
+  </dialog>
+
+  <dialog id="promptDialog" class="confirm-dialog">
+    <form method="dialog">
+      <h2 id="promptTitle"></h2>
+      <p id="promptMessage"></p>
+      <menu><button type="button" id="promptCancel" class="secondary-button">Abbrechen</button><button type="button" id="promptConfirm" class="primary-button">OK</button></menu>
+    </form>
+  </dialog>
+
+  <dialog id="missingDialog" class="count-dialog">
+    <form method="dialog" id="missingForm">
+      <div class="dialog-head"><div><small id="missingArea"></small><h2 id="missingHeading">Fehlenden Artikel melden</h2></div><button type="button" id="missingClose" class="close-button" aria-label="Schließen">×</button></div>
+      <p class="dialog-hint">Nur diese Angaben. Kein Foto, kein Name, kein Datum.</p>
+      <div class="missing-inputs">
+        <label><strong>Artikelname</strong><input id="missingName" type="text" maxlength="200" autocomplete="off" placeholder="z. B. Aktionsbecher Sommer"></label>
+        <label><strong>Menge und Verpackung</strong><input id="missingQty" type="text" maxlength="200" autocomplete="off" placeholder="z. B. 2 Kartons à 500 Stück"></label>
+        <label><strong>Artikelnummer</strong><small>optional</small><input id="missingNumber" type="text" maxlength="40" autocomplete="off" inputmode="numeric" placeholder="falls bekannt"></label>
+      </div>
+      <p id="missingError" class="count-error hidden" role="alert"></p>
+      <menu id="missingMenu">
+        <button type="button" id="missingCancel" class="secondary-button">Abbrechen</button>
+        <button type="button" id="missingDelete" class="danger-link hidden">Meldung löschen</button>
+        <button type="button" id="missingSaveMore" class="secondary-button">Speichern &amp; weiteren melden</button>
+        <button type="submit" id="missingDone" class="primary-button">Fertig</button>
+      </menu>
+    </form>
+  </dialog>
+
+  <dialog id="missingOverviewDialog" class="confirm-dialog">
+    <div class="drive-preview-body">
+      <h2>Gemeldete Artikel</h2>
+      <div id="missingOverviewText"></div>
+      <p id="missingShareStatus" role="status" aria-live="polite"></p>
+      <button type="button" id="missingShare" class="primary-button">Über WhatsApp teilen</button>
+      <button type="button" id="missingOverviewClose" class="secondary-button">Schließen</button>
+    </div>
+  </dialog>
+
+  <dialog id="articleAdminDialog" class="count-dialog article-admin">
+    <div class="dialog-head"><div><small>Weekly + Daily · ab der nächsten neuen Inventur</small><h2>Artikel verwalten</h2></div><button type="button" id="articleAdminClose" class="close-button" aria-label="Schließen">×</button></div>
+    <p class="dialog-hint">Nur im Katalog vorgesehene Lagerorte können an- oder abgewählt werden. Deaktivierte Artikel bleiben im Katalog und lassen sich jederzeit wieder aktivieren.</p>
+    <label class="search-box"><span aria-hidden="true">⌕</span><input id="articleAdminSearch" type="search" placeholder="Artikel oder Nummer suchen" autocomplete="off" aria-label="Artikel suchen"></label>
+    <div id="articleAdminFilters" class="filter-row"></div>
+    <p id="articleAdminCount" class="admin-count"></p>
+    <div id="articleAdminList" class="admin-list"></div>
+  </dialog>
+
+  <dialog id="handoffPreview" class="confirm-dialog">
+    <div class="drive-preview-body">
+      <h2>Übergabe übernehmen?</h2>
+      <div id="handoffPreviewText"></div>
+      <p id="handoffPreviewWarn" class="count-error hidden" role="alert"></p>
+      <p>Ein vorhandener lokaler Zählstand wird vorher als nur lesbarer Archiv-Eintrag gesichert. Frühere Archive bleiben erhalten.</p>
+      <button type="button" id="handoffAccept" class="primary-button">Jetzt übernehmen</button>
+      <button type="button" id="handoffPreviewClose" class="secondary-button">Abbrechen</button>
+    </div>
+  </dialog>
+
+  <nav class="bottom-nav">
+    <button class="nav-button active" data-view="home"><span>⌂</span>Bereiche</button>
+    <button class="nav-button" data-view="results"><span>≡</span>Gesamtergebnis</button>
+    <button class="nav-button" data-view="history"><span>▤</span>Archiv</button>
+    <button class="nav-button" data-view="options"><span>⚙</span>Optionen</button>
+  </nav>
+
+  <script src="theme.js"></script>
+  <script src="syntax-probe.js"></script>
+  <script src="compat.js"></script>
+  <script src="products.js"></script>
+  <script src="core.js"></script>
+  <script src="daily.js"></script>
+  <script src="handoff.js"></script>
+  <script src="missing.js"></script>
+  <script src="catalog.js"></script>
+  <script src="weekly-daily.js"></script>
+  <script src="app.js"></script>
+  <script src="file-ui.js"></script>
+</body>
+</html>
